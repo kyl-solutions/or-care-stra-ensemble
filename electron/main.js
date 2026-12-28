@@ -11,6 +11,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
 import net from 'net';
+import http from 'http';
 import https from 'https';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -31,7 +32,7 @@ const WINDOW_SIZES = {
 };
 
 // Server configuration
-const SERVER_PORT = 3457;
+const SERVER_PORT = 3004;
 const LOCAL_SERVER_URL = `http://localhost:${SERVER_PORT}`;
 const CLOUD_SERVER_URL = 'https://ensemble.kyl.solutions';
 
@@ -604,15 +605,40 @@ ipcMain.on('window-close', () => {
 
 app.whenReady().then(async () => {
   console.log('[Ensemble] Starting desktop application...');
+  console.log('[Ensemble] Connecting to external server at', LOCAL_SERVER_URL);
 
   try {
-    // Start the embedded server first (or fall back to cloud)
-    await startServer();
-
-    if (useCloudFallback) {
-      console.log('[Ensemble] Using cloud server at:', SERVER_URL);
-    } else {
-      console.log('[Ensemble] Local server started successfully at:', SERVER_URL);
+    // Wait for external server to be reachable (VISION pattern: server runs independently)
+    let retries = 10;
+    let serverReachable = false;
+    while (retries > 0) {
+      try {
+        await new Promise((resolve, reject) => {
+          const req = http.get(`${LOCAL_SERVER_URL}/api/health`, { timeout: 2000 }, (res) => resolve(res.statusCode));
+          req.on('error', reject);
+          req.on('timeout', () => { req.destroy(); reject(new Error('timeout')); });
+        });
+        serverReachable = true;
+        SERVER_URL = LOCAL_SERVER_URL;
+        console.log('[Ensemble] Local server is reachable');
+        break;
+      } catch {
+        retries--;
+        if (retries === 0) {
+          // Try cloud fallback
+          const cloudAvailable = await checkCloudServer();
+          if (cloudAvailable) {
+            SERVER_URL = CLOUD_SERVER_URL;
+            useCloudFallback = true;
+            console.log('[Ensemble] Using cloud fallback at:', SERVER_URL);
+          } else {
+            throw new Error(`Server not running at ${LOCAL_SERVER_URL}. Start it first: npm start`);
+          }
+        } else {
+          console.log(`[Ensemble] Waiting for server... (${retries} retries left)`);
+          await new Promise(r => setTimeout(r, 1000));
+        }
+      }
     }
 
     // Create the main window

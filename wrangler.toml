@@ -1,0 +1,12 @@
+name = "orcarestra-ensemble"
+main = "worker.js"
+compatibility_date = "2024-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "orcarestra-ensemble"
+database_id = "93ba647b-06b9-4d44-b3fa-d7a5e3441049"

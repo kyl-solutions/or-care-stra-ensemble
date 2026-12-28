@@ -975,7 +975,7 @@ app.get('/favicon.svg', (c) => {
 // SERVER STARTUP
 // ============================================================================
 
-const PORT = parseInt(process.env.PORT || '3457');
+const PORT = parseInt(process.env.PORT || '3004');
 
 async function startServer() {
   // Initialize database - MUST succeed for server to work
